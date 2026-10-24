@@ -1,18 +1,16 @@
 {
   "uid": "igpd-pipeline",
-  "title": "IGPD — Pipeline health",
-  "description": "Success rate, failures and latency for every instrumented component, path and pipeline, under one taxonomy. The per-component row repeats over whatever is reporting, so a newly instrumented component appears here automatically.",
+  "title": "IGPD — Pipeline & Storage",
+  "description": "Worker execution & storage reliability: Hangfire queues, backlog drain ETA, Google Drive multi-account storage headroom, upload throughput, Redis folder cache, and distributed lock contention.",
   "tags": [
-    "igpd",
-    "pipeline",
-    "ops"
+    "igpd"
   ],
   "timezone": "browser",
   "schemaVersion": 39,
   "version": 1,
   "refresh": "30s",
   "time": {
-    "from": "now-24h",
+    "from": "now-6h",
     "to": "now"
   },
   "editable": true,
@@ -36,16 +34,21 @@
         "name": "rate",
         "label": "Rate window",
         "type": "custom",
-        "query": "5m,15m,1h,6h,24h",
+        "query": "1m,5m,15m,30m,1h",
         "current": {
-          "text": "1h",
-          "value": "1h"
+          "text": "5m",
+          "value": "5m"
         },
         "options": [
           {
+            "text": "1m",
+            "value": "1m",
+            "selected": false
+          },
+          {
             "text": "5m",
             "value": "5m",
-            "selected": false
+            "selected": true
           },
           {
             "text": "15m",
@@ -53,50 +56,25 @@
             "selected": false
           },
           {
-            "text": "1h",
-            "value": "1h",
-            "selected": true
-          },
-          {
-            "text": "6h",
-            "value": "6h",
+            "text": "30m",
+            "value": "30m",
             "selected": false
           },
           {
-            "text": "24h",
-            "value": "24h",
+            "text": "1h",
+            "value": "1h",
             "selected": false
           }
         ]
-      },
-      {
-        "name": "component",
-        "label": "Component",
-        "type": "query",
-        "datasource": {
-          "type": "prometheus",
-          "uid": "mimir"
-        },
-        "query": {
-          "qryType": 1,
-          "query": "label_values(igpd_op_total, component)",
-          "refId": "component"
-        },
-        "refresh": 2,
-        "includeAll": true,
-        "multi": true,
-        "current": {
-          "text": "All",
-          "value": "$__all"
-        }
       }
     ]
   },
   "panels": [
     {
-      "id": 133,
+      "id": 40,
       "type": "stat",
-      "title": "Operations / min",
+      "title": "Total queue backlog",
+      "description": "Total jobs enqueued across all Hangfire processing queues.",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
@@ -108,18 +86,148 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "sum(rate(igpd_op_total[$rate])) * 60",
-          "legendFormat": "ops/min",
+          "expr": "sum(igpd_queue_depth)",
+          "legendFormat": "",
           "instant": false,
           "range": true,
           "refId": "A"
         }
       ],
       "gridPos": {
-        "h": 4,
-        "w": 4,
         "x": 0,
-        "y": 0
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 41,
+      "type": "stat",
+      "title": "Worst queue drain ETA",
+      "description": "Estimated time to clear the slowest backlog queue based on rolling 1h throughput.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "expr": "max(clamp_max(igpd_queue_depth / clamp_min(rate(igpd_job_started_total[1h]), 0.0001), 604800))",
+          "legendFormat": "",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 0,
+          "noValue": "0",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 14400
+              },
+              {
+                "color": "red",
+                "value": 43200
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 42,
+      "type": "stat",
+      "title": "Drive upload rate",
+      "description": "Rate of files uploaded to Google Drive per minute.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(igpd_gdrive_uploaded_total[$rate])) * 60",
+          "legendFormat": "",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
       },
       "options": {
         "colorMode": "value",
@@ -139,7 +247,7 @@
         "defaults": {
           "unit": "short",
           "decimals": 1,
-          "mappings": [],
+          "noValue": "0",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -154,9 +262,10 @@
       }
     },
     {
-      "id": 134,
+      "id": 43,
       "type": "stat",
-      "title": "Overall success rate",
+      "title": "Redis folder-cache hit ratio",
+      "description": "Percentage of folder lookups served from cache without calling Google Drive API.",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
@@ -168,18 +277,18 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "sum(rate(igpd_op_total{outcome!=\"error\"}[$rate])) / clamp_min(sum(rate(igpd_op_total[$rate])), 0.0001)",
-          "legendFormat": "success",
+          "expr": "sum(rate(igpd_gdrive_cache_hit_total[$rate])) / clamp_min(sum(rate(igpd_gdrive_cache_hit_total[$rate])) + sum(rate(igpd_gdrive_cache_miss_total[$rate])), 0.001)",
+          "legendFormat": "",
           "instant": false,
           "range": true,
           "refId": "A"
         }
       ],
       "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 4,
-        "y": 0
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
       },
       "options": {
         "colorMode": "value",
@@ -198,8 +307,8 @@
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit",
-          "decimals": 3,
-          "mappings": [],
+          "decimals": 2,
+          "noValue": "0",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -209,11 +318,11 @@
               },
               {
                 "color": "yellow",
-                "value": 0.8
+                "value": 0.85
               },
               {
                 "color": "green",
-                "value": 0.95
+                "value": 0.9
               }
             ]
           }
@@ -222,69 +331,10 @@
       }
     },
     {
-      "id": 135,
-      "type": "stat",
-      "title": "Components reporting",
-      "description": "A drop here means a component stopped emitting entirely — which is the failure the old per-component counters could not show, because an absent series looks identical to a healthy quiet one.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "mimir"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "mimir"
-          },
-          "editorMode": "code",
-          "expr": "count(count by (component) (igpd_op_total))",
-          "legendFormat": "components",
-          "instant": false,
-          "range": true,
-          "refId": "A"
-        }
-      ],
-      "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 8,
-        "y": 0
-      },
-      "options": {
-        "colorMode": "value",
-        "graphMode": "none",
-        "justifyMode": "auto",
-        "orientation": "auto",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "mappings": [],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "text",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 136,
+      "id": 44,
       "type": "timeseries",
-      "title": "Throughput by outcome",
+      "title": "Queue depth history by queue",
+      "description": "Backlog trajectory across scrapes, downloads, validations, backfills and geocoding.",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
@@ -296,18 +346,18 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "sum by (outcome) (rate(igpd_op_total[$rate]))",
-          "legendFormat": "{{outcome}}",
+          "expr": "max by (queue) (igpd_queue_depth)",
+          "legendFormat": "{{queue}}",
           "instant": false,
           "range": true,
           "refId": "A"
         }
       ],
       "gridPos": {
-        "h": 4,
+        "x": 0,
+        "y": 4,
         "w": 12,
-        "x": 12,
-        "y": 0
+        "h": 8
       },
       "options": {
         "legend": {
@@ -323,12 +373,13 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps",
+          "unit": "short",
+          "decimals": null,
           "min": 0,
           "custom": {
             "drawStyle": "line",
             "lineWidth": 1,
-            "fillOpacity": 60,
+            "fillOpacity": 25,
             "showPoints": "never",
             "stacking": {
               "mode": "normal",
@@ -337,146 +388,14 @@
             "spanNulls": false
           }
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "error"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "red"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "skipped"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "blue"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "empty"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "yellow"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "ok"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "green"
-                }
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": 137,
-      "type": "table",
-      "title": "Worst operations by error rate",
-      "description": "Ranked over the whole window. This is the panel to open first: it names the component, the operation and the classified reason together, so triage does not start with a metric name lookup. Empty is the good state — it means nothing recorded outcome=error.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "mimir"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "mimir"
-          },
-          "editorMode": "code",
-          "expr": "topk(15, sum by (component, operation, reason) (rate(igpd_op_total{outcome=\"error\"}[$__range])))",
-          "legendFormat": "",
-          "instant": true,
-          "range": false,
-          "refId": "A",
-          "format": "table"
-        }
-      ],
-      "gridPos": {
-        "h": 9,
-        "w": 24,
-        "x": 0,
-        "y": 4
-      },
-      "options": {
-        "showHeader": true,
-        "sortBy": [
-          {
-            "displayName": "Value",
-            "desc": true
-          }
-        ]
-      },
-      "transformations": [
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true
-            }
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "reqps",
-          "custom": {},
-          "noValue": "No failed operations in this window"
-        },
         "overrides": []
       }
     },
     {
-      "id": 138,
-      "type": "row",
-      "title": "$component",
-      "collapsed": false,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 13
-      },
-      "panels": [],
-      "repeat": "component"
-    },
-    {
-      "id": 139,
+      "id": 45,
       "type": "timeseries",
-      "title": "$component — success rate by operation",
+      "title": "Job execution rate by queue",
+      "description": "Throughput of workers executing tasks from each queue.",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
@@ -488,18 +407,18 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "sum by (operation) (rate(igpd_op_total{component=~\"$component\",outcome!=\"error\"}[$rate])) / clamp_min(sum by (operation) (rate(igpd_op_total{component=~\"$component\"}[$rate])), 0.0001)",
-          "legendFormat": "{{operation}}",
+          "expr": "sum by (queue) (rate(igpd_job_started_total[$rate]))",
+          "legendFormat": "{{queue}}",
           "instant": false,
           "range": true,
           "refId": "A"
         }
       ],
       "gridPos": {
-        "h": 7,
-        "w": 8,
-        "x": 0,
-        "y": 13
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
       },
       "options": {
         "legend": {
@@ -515,10 +434,9 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
+          "unit": "ops",
+          "decimals": null,
           "min": 0,
-          "max": 1,
-          "decimals": 2,
           "custom": {
             "drawStyle": "line",
             "lineWidth": 1,
@@ -535,9 +453,10 @@
       }
     },
     {
-      "id": 140,
+      "id": 46,
       "type": "timeseries",
-      "title": "$component — failures by reason",
+      "title": "Job latency p95 by queue",
+      "description": "95th percentile execution duration for tasks in each Hangfire queue.",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
@@ -549,18 +468,18 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "topk(10, sum by (operation, reason) (rate(igpd_op_total{component=~\"$component\",outcome=\"error\"}[$rate])))",
-          "legendFormat": "{{operation}} · {{reason}}",
+          "expr": "histogram_quantile(0.95, sum by (le, queue) (rate(igpd_job_duration_ms_bucket[$rate]))) / 1000",
+          "legendFormat": "{{queue}}",
           "instant": false,
           "range": true,
           "refId": "A"
         }
       ],
       "gridPos": {
-        "h": 7,
-        "w": 8,
-        "x": 8,
-        "y": 13
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 8
       },
       "options": {
         "legend": {
@@ -576,12 +495,13 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps",
+          "unit": "s",
+          "decimals": null,
           "min": 0,
           "custom": {
-            "drawStyle": "bars",
+            "drawStyle": "line",
             "lineWidth": 1,
-            "fillOpacity": 60,
+            "fillOpacity": 8,
             "showPoints": "never",
             "stacking": {
               "mode": "none",
@@ -594,9 +514,10 @@
       }
     },
     {
-      "id": 141,
+      "id": 47,
       "type": "timeseries",
-      "title": "$component — p95 latency by operation",
+      "title": "Job outcome mix (Succeeded, Failed, Finalized)",
+      "description": "Rate of successful completions, terminal errors, and finalizer cleanup runs.",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
@@ -608,18 +529,391 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(0.95, sum by (le, operation) (rate(igpd_op_duration_ms_bucket{component=~\"$component\"}[$rate])))",
-          "legendFormat": "{{operation}}",
+          "expr": "sum(rate(igpd_job_succeeded_total[$rate]))",
+          "legendFormat": "Succeeded",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(igpd_job_failed_total[$rate]))",
+          "legendFormat": "Failed",
+          "instant": false,
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(igpd_job_finalized_total[$rate]))",
+          "legendFormat": "Finalized",
+          "instant": false,
+          "range": true,
+          "refId": "C"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "decimals": null,
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 48,
+      "type": "bargauge",
+      "title": "Drive quota usage by account",
+      "description": "Percentage of storage limit consumed on each connected Google Drive.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "expr": "(max by (account) (igpd_gdrive_quota_usage_bytes) / clamp_min(max by (account) (igpd_gdrive_quota_limit_bytes), 1)) * on (account) group_left(label) max by (account, label) (igpd_gdrive_account_info)",
+          "legendFormat": "{{label}}",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 8,
+        "h": 8
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.85
+              },
+              {
+                "color": "red",
+                "value": 0.97
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 49,
+      "type": "timeseries",
+      "title": "Free space by account",
+      "description": "Remaining free bytes per Drive account (profiles require >= 50 GiB headroom).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "expr": "(max by (account) (igpd_gdrive_quota_limit_bytes) - max by (account) (igpd_gdrive_quota_usage_bytes)) * on (account) group_left(label) max by (account, label) (igpd_gdrive_account_info)",
+          "legendFormat": "{{label}}",
           "instant": false,
           "range": true,
           "refId": "A"
         }
       ],
       "gridPos": {
-        "h": 7,
+        "x": 8,
+        "y": 20,
         "w": 8,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "decimals": null,
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 50,
+      "type": "timeseries",
+      "title": "Upload rate by account",
+      "description": "Media files uploaded per second to each connected Google Drive account.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "expr": "sum by (account) (rate(igpd_gdrive_uploaded_total[$rate])) * on (account) group_left(label) max by (account, label) (igpd_gdrive_account_info)",
+          "legendFormat": "{{label}}",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
         "x": 16,
-        "y": 13
+        "y": 20,
+        "w": 8,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "decimals": null,
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 51,
+      "type": "timeseries",
+      "title": "Uploads vs skips by target",
+      "description": "Media items uploaded vs skipped (already exists in Drive) for posts and avatars.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "expr": "sum by (target) (rate(igpd_gdrive_uploaded_total[$rate]))",
+          "legendFormat": "uploaded {{target}}",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "expr": "sum by (target) (rate(igpd_gdrive_skipped_total[$rate]))",
+          "legendFormat": "skipped {{target}}",
+          "instant": false,
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "decimals": null,
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 52,
+      "type": "timeseries",
+      "title": "Upload latency quantiles (p50, p95, p99)",
+      "description": "Time taken to stream and complete media upload to Google Drive.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.50, sum by (le) (rate(igpd_gdrive_upload_duration_ms_bucket[$rate])))",
+          "legendFormat": "p50",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(igpd_gdrive_upload_duration_ms_bucket[$rate])))",
+          "legendFormat": "p95",
+          "instant": false,
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(igpd_gdrive_upload_duration_ms_bucket[$rate])))",
+          "legendFormat": "p99",
+          "instant": false,
+          "range": true,
+          "refId": "C"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 28,
+        "w": 12,
+        "h": 8
       },
       "options": {
         "legend": {
@@ -636,6 +930,7 @@
       "fieldConfig": {
         "defaults": {
           "unit": "ms",
+          "decimals": null,
           "min": 0,
           "custom": {
             "drawStyle": "line",
@@ -650,6 +945,126 @@
           }
         },
         "overrides": []
+      }
+    },
+    {
+      "id": 53,
+      "type": "timeseries",
+      "title": "Storage contention: Lock races, pauses & retries",
+      "description": "Distributed folder-creation lock collisions, Drive 403/429 pauses, and API retries.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(igpd_distributed_lock_raced_total[$rate]))",
+          "legendFormat": "Distributed locks raced",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(igpd_gdrive_rate_limit_pause_total[$rate]))",
+          "legendFormat": "Rate-limit pauses",
+          "instant": false,
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "expr": "sum(rate(igpd_gdrive_retry_total[$rate]))",
+          "legendFormat": "Drive API retries",
+          "instant": false,
+          "range": true,
+          "refId": "C"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 12,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "decimals": null,
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 54,
+      "type": "logs",
+      "title": "Pipeline & storage logs",
+      "description": "Loki logs from worker handling Hangfire jobs, validation batches, and Google Drive uploaders.",
+      "datasource": {
+        "type": "loki",
+        "uid": "P8E80F9AEF21F6940"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "P8E80F9AEF21F6940"
+          },
+          "editorMode": "code",
+          "expr": "{service_name=\"igpd-worker\"} | detected_level =~ \"(?i)error\" |~ \"GDrive|Validation|Job|Storage\"",
+          "queryType": "range",
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 36,
+        "w": 12,
+        "h": 8
+      },
+      "options": {
+        "showLabels": false,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none"
       }
     }
   ]

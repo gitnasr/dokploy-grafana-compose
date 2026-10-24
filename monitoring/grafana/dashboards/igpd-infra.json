@@ -72,7 +72,7 @@
   },
   "panels": [
     {
-      "id": 100,
+      "id": 107,
       "type": "row",
       "title": "Host",
       "collapsed": false,
@@ -85,7 +85,7 @@
       "panels": []
     },
     {
-      "id": 101,
+      "id": 108,
       "type": "stat",
       "title": "CPU used",
       "datasource": {
@@ -150,10 +150,11 @@
           }
         },
         "overrides": []
-      }
+      },
+      "description": "Overall host CPU utilization across all cores.\n? Normal: < 70%"
     },
     {
-      "id": 102,
+      "id": 109,
       "type": "stat",
       "title": "Memory used",
       "datasource": {
@@ -218,10 +219,11 @@
           }
         },
         "overrides": []
-      }
+      },
+      "description": "Percentage of host RAM currently in use.\n? Normal: < 85%"
     },
     {
-      "id": 103,
+      "id": 110,
       "type": "stat",
       "title": "Root disk free",
       "datasource": {
@@ -286,10 +288,11 @@
           }
         },
         "overrides": []
-      }
+      },
+      "description": "Percentage of free disk space on the server root filesystem.\n? Warning alert triggers below 15%."
     },
     {
-      "id": 104,
+      "id": 111,
       "type": "stat",
       "title": "Load (1m)",
       "datasource": {
@@ -346,10 +349,11 @@
           }
         },
         "overrides": []
-      }
+      },
+      "description": "1-minute Linux system load average."
     },
     {
-      "id": 105,
+      "id": 112,
       "type": "timeseries",
       "title": "CPU by mode",
       "datasource": {
@@ -405,10 +409,11 @@
           }
         },
         "overrides": []
-      }
+      },
+      "description": "Host CPU time breakdown (user, system, iowait, steal)."
     },
     {
-      "id": 106,
+      "id": 113,
       "type": "timeseries",
       "title": "Network throughput",
       "datasource": {
@@ -476,10 +481,11 @@
           }
         },
         "overrides": []
-      }
+      },
+      "description": "Server inbound (rx) and outbound (tx) network traffic in bytes/sec."
     },
     {
-      "id": 107,
+      "id": 114,
       "type": "row",
       "title": ".NET runtime",
       "collapsed": false,
@@ -492,7 +498,7 @@
       "panels": []
     },
     {
-      "id": 108,
+      "id": 115,
       "type": "timeseries",
       "title": "Working set by service",
       "datasource": {
@@ -547,14 +553,52 @@
             "spanNulls": false
           }
         },
-        "overrides": []
-      }
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "igpd-api"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "IGPD API"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "igpd-worker"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "IGPD Worker"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "igpd-fe"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "IGPD Frontend"
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Physical RAM (working set) used by igpd-api and igpd-worker (.NET warning triggers above 1.5 GB)."
     },
     {
-      "id": 109,
+      "id": 116,
       "type": "timeseries",
       "title": "GC pause ratio",
-      "description": "Fraction of wall-clock time spent paused in GC. Sustained values above a few percent mean allocation pressure.",
+      "description": "Percentage of time the .NET runtime spends paused in Garbage Collection.\n? Normal: < 2%",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
@@ -607,11 +651,48 @@
             "spanNulls": false
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "igpd-api"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "IGPD API"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "igpd-worker"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "IGPD Worker"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "igpd-fe"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "IGPD Frontend"
+              }
+            ]
+          }
+        ]
       }
     },
     {
-      "id": 110,
+      "id": 117,
       "type": "timeseries",
       "title": "Thread pool queue length",
       "datasource": {
@@ -666,11 +747,49 @@
             "spanNulls": false
           }
         },
-        "overrides": []
-      }
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "igpd-api"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "IGPD API"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "igpd-worker"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "IGPD Worker"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "igpd-fe"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "IGPD Frontend"
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Work items waiting for a .NET thread pool thread.\n? Normal: 0 (sustained spikes mean thread starvation)."
     },
     {
-      "id": 111,
+      "id": 118,
       "type": "timeseries",
       "title": "Exceptions thrown",
       "datasource": {
@@ -725,11 +844,49 @@
             "spanNulls": false
           }
         },
-        "overrides": []
-      }
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "igpd-api"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "IGPD API"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "igpd-worker"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "IGPD Worker"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "igpd-fe"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "IGPD Frontend"
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Total .NET exceptions thrown per second inside each service (includes caught/handled exceptions)."
     },
     {
-      "id": 112,
+      "id": 119,
       "type": "row",
       "title": "Telemetry pipeline",
       "collapsed": false,
@@ -742,7 +899,7 @@
       "panels": []
     },
     {
-      "id": 113,
+      "id": 120,
       "type": "timeseries",
       "title": "Alloy ingest rate",
       "datasource": {
@@ -822,13 +979,14 @@
           }
         },
         "overrides": []
-      }
+      },
+      "description": "Telemetry volume (spans, metric points, log lines) accepted per second by the Grafana Alloy collector."
     },
     {
-      "id": 114,
+      "id": 121,
       "type": "timeseries",
       "title": "Alloy drops and refusals",
-      "description": "Anything non-zero here means telemetry is being lost. This is the panel that would have caught the silent OTLP 404s.",
+      "description": "Telemetry data dropped or refused by Alloy, Loki, Mimir, or Tempo.\n? Normal: 0 (any non-zero value means telemetry loss).",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
