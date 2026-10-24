@@ -72,7 +72,7 @@
   },
   "panels": [
     {
-      "id": 63,
+      "id": 67,
       "type": "stat",
       "title": "Upload rate",
       "datasource": {
@@ -129,10 +129,11 @@
           }
         },
         "overrides": []
-      }
+      },
+      "description": "Media files uploaded to Google Drive per minute."
     },
     {
-      "id": 64,
+      "id": 68,
       "type": "stat",
       "title": "API failure ratio",
       "datasource": {
@@ -194,13 +195,15 @@
                 "value": 0.1
               }
             ]
-          }
+          },
+          "noValue": "0%"
         },
         "overrides": []
-      }
+      },
+      "description": "Percentage of Google Drive API calls failing.\n? Normal: < 1%"
     },
     {
-      "id": 65,
+      "id": 69,
       "type": "stat",
       "title": "Folder-cache hit ratio",
       "datasource": {
@@ -257,10 +260,11 @@
           }
         },
         "overrides": []
-      }
+      },
+      "description": "Percentage of folder lookups served from memory/Redis cache without calling Google Drive.\n? Normal: > 90%"
     },
     {
-      "id": 66,
+      "id": 70,
       "type": "stat",
       "title": "Rate-limit pauses",
       "datasource": {
@@ -321,13 +325,15 @@
                 "value": 20
               }
             ]
-          }
+          },
+          "noValue": "0"
         },
         "overrides": []
-      }
+      },
+      "description": "Number of times the uploader paused due to Google Drive 403/429 rate limits in the current window."
     },
     {
-      "id": 67,
+      "id": 71,
       "type": "stat",
       "title": "Upload p95",
       "datasource": {
@@ -384,10 +390,11 @@
           }
         },
         "overrides": []
-      }
+      },
+      "description": "95th percentile time to upload a single media file to Google Drive."
     },
     {
-      "id": 68,
+      "id": 72,
       "type": "stat",
       "title": "Duplicate folders",
       "datasource": {
@@ -440,13 +447,204 @@
                 "value": null
               }
             ]
+          },
+          "noValue": "0"
+        },
+        "overrides": []
+      },
+      "description": "Number of duplicate profile folders detected on Google Drive."
+    },
+    {
+      "id": 73,
+      "type": "bargauge",
+      "title": "Drive usage by account",
+      "description": "Percentage of storage quota used on each connected Google Drive account.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "expr": "(max by (account) (igpd_gdrive_quota_usage_bytes) / clamp_min(max by (account) (igpd_gdrive_quota_limit_bytes), 1)) * on (account) group_left(label) max by (account, label) (igpd_gdrive_account_info)",
+          "legendFormat": "{{label}}",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 4
+      },
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.85
+              },
+              {
+                "color": "red",
+                "value": 0.97
+              }
+            ]
           }
         },
         "overrides": []
       }
     },
     {
-      "id": 69,
+      "id": 74,
+      "type": "timeseries",
+      "title": "Free space by account",
+      "description": "Remaining free bytes on each connected Google Drive account (new profiles require >= 50 GiB free headroom).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "expr": "(max by (account) (igpd_gdrive_quota_limit_bytes) - max by (account) (igpd_gdrive_quota_usage_bytes)) * on (account) group_left(label) max by (account, label) (igpd_gdrive_account_info)",
+          "legendFormat": "{{label}}",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 4
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 75,
+      "type": "timeseries",
+      "title": "Upload rate by account",
+      "description": "Files uploaded per second to each Google Drive account.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "expr": "sum by (account) (rate(igpd_gdrive_uploaded_total[$rate])) * on (account) group_left(label) max by (account, label) (igpd_gdrive_account_info)",
+          "legendFormat": "{{label}}",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 4
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 76,
       "type": "timeseries",
       "title": "Uploads vs skips by target",
       "datasource": {
@@ -483,7 +681,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 4
+        "y": 12
       },
       "options": {
         "legend": {
@@ -503,7 +701,7 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps",
+          "unit": "ops",
           "min": 0,
           "custom": {
             "drawStyle": "line",
@@ -518,13 +716,14 @@
           }
         },
         "overrides": []
-      }
+      },
+      "description": "Files newly uploaded vs skipped (already in Drive) for media posts and profile pictures."
     },
     {
-      "id": 70,
+      "id": 77,
       "type": "piechart",
       "title": "API call mix by operation",
-      "description": "Which Drive operations dominate the quota over the time range.",
+      "description": "Distribution of Google Drive API calls (file upload, folder lookup, folder creation, quota check).",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
@@ -547,7 +746,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 4
+        "y": 12
       },
       "options": {
         "pieType": "donut",
@@ -580,11 +779,120 @@
           "unit": "short",
           "custom": {}
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fetch"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Fetch Media / Page"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fetch_posts"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Fetch Posts Page"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fetch_profile_by_id"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Fetch Profile by ID"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fetch_highlights_tray"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Fetch Highlights Tray"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fetch_highlight_reels"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Fetch Highlight Reels"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "resolve_instagram_user_id"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Resolve User ID"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "scrape"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Run Scrape"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "pass"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Background Sweep"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "index_media"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Geocode Media Location"
+              }
+            ]
+          }
+        ]
       }
     },
     {
-      "id": 71,
+      "id": 78,
       "type": "timeseries",
       "title": "API failures by operation and reason",
       "datasource": {
@@ -609,7 +917,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 12
+        "y": 20
       },
       "options": {
         "legend": {
@@ -629,7 +937,7 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps",
+          "unit": "ops",
           "min": 0,
           "custom": {
             "drawStyle": "line",
@@ -643,11 +951,121 @@
             "spanNulls": false
           }
         },
-        "overrides": []
-      }
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fetch"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Fetch Media / Page"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fetch_posts"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Fetch Posts Page"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fetch_profile_by_id"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Fetch Profile by ID"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fetch_highlights_tray"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Fetch Highlights Tray"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fetch_highlight_reels"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Fetch Highlight Reels"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "resolve_instagram_user_id"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Resolve User ID"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "scrape"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Run Scrape"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "pass"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Background Sweep"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "index_media"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Geocode Media Location"
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Google Drive API errors broken down by operation and HTTP/error reason."
     },
     {
-      "id": 72,
+      "id": 79,
       "type": "timeseries",
       "title": "Upload latency quantiles",
       "datasource": {
@@ -696,7 +1114,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 12
+        "y": 20
       },
       "options": {
         "legend": {
@@ -727,10 +1145,11 @@
           }
         },
         "overrides": []
-      }
+      },
+      "description": "Google Drive file upload duration (p50 median, p95, p99)."
     },
     {
-      "id": 73,
+      "id": 80,
       "type": "timeseries",
       "title": "API latency by operation (p95)",
       "datasource": {
@@ -755,7 +1174,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 19
+        "y": 27
       },
       "options": {
         "legend": {
@@ -789,11 +1208,121 @@
             "spanNulls": false
           }
         },
-        "overrides": []
-      }
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fetch"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Fetch Media / Page"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fetch_posts"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Fetch Posts Page"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fetch_profile_by_id"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Fetch Profile by ID"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fetch_highlights_tray"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Fetch Highlights Tray"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fetch_highlight_reels"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Fetch Highlight Reels"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "resolve_instagram_user_id"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Resolve User ID"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "scrape"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Run Scrape"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "pass"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Background Sweep"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "index_media"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Geocode Media Location"
+              }
+            ]
+          }
+        ]
+      },
+      "description": "95th percentile latency for each Google Drive API operation."
     },
     {
-      "id": 74,
+      "id": 81,
       "type": "timeseries",
       "title": "Retries, pauses and lock contention",
       "datasource": {
@@ -819,8 +1348,8 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "sum(rate(igpd_gdrive_rate_limit_pause_total[$rate]))",
-          "legendFormat": "rate-limit pauses",
+          "expr": "sum by (account) (rate(igpd_gdrive_rate_limit_pause_total[$rate]))",
+          "legendFormat": "pauses {{account}}",
           "instant": false,
           "range": true,
           "refId": "B"
@@ -854,7 +1383,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 19
+        "y": 27
       },
       "options": {
         "legend": {
@@ -870,7 +1399,7 @@
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps",
+          "unit": "ops",
           "min": 0,
           "custom": {
             "drawStyle": "line",
@@ -885,7 +1414,8 @@
           }
         },
         "overrides": []
-      }
+      },
+      "description": "Internal Google Drive uploader health: API retries, rate-limit backoff pauses, distributed lock races, and stale parent folder recoveries."
     }
   ]
 }
