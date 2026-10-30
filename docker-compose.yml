@@ -122,6 +122,11 @@ services:
       - /etc/alloy/config.alloy
     volumes:
       - alloy-data:/var/lib/alloy/data
+      # Container log tailing (loki.source.docker) for apps that log JSON to
+      # stdout instead of pushing OTLP — currently the SocialStalker api,
+      # worker and dashboard. Discovery is filtered to those containers in
+      # config.alloy; nothing else on the host is read.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
     depends_on:
       mimir:
         condition: service_started

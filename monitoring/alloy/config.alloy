@@ -33,6 +33,105 @@ prometheus.scrape "alloy_self" {
   job_name        = "alloy"
 }
 
+// =============================================================================
+// SocialStalker backend (Dokploy swarm services on dokploy-network)
+// =============================================================================
+
+// Both NestJS processes expose prom-client metrics on /metrics. The worker binds
+// PORT+1 for nothing but this scrape. Addresses are Dokploy service names, which
+// resolve on the shared overlay network, so nothing is exposed publicly.
+//
+// Worker-sampled gauges (inbox depth, mirror queue depth, partitions) are also
+// registered in the api process but never set there, so dashboards and alerts
+// must select component="worker" for them.
+prometheus.scrape "socialstalker" {
+  targets = [
+    { __address__ = "socialstalker-api-fxh1cv:3000", service = "socialstalker", component = "api" },
+    { __address__ = "socialstalker-worker-zguppq:3001", service = "socialstalker", component = "worker" },
+  ]
+  forward_to      = [prometheus.remote_write.mimir.receiver]
+  scrape_interval = "30s"
+  job_name        = "socialstalker"
+}
+
+// Logs: the api, worker and dashboard write pino JSON to stdout rather than
+// pushing OTLP, so they are tailed from the Docker daemon. Discovery is narrowed
+// by container name first and by swarm service name second; no other container
+// on the host is read.
+discovery.docker "socialstalker" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "15s"
+
+  filter {
+    name   = "name"
+    values = ["socialstalker-"]
+  }
+}
+
+discovery.relabel "socialstalker_logs" {
+  targets = discovery.docker.socialstalker.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_swarm_service_name"]
+    regex         = "socialstalker-(api|worker|dashboard)-.*"
+    action        = "keep"
+  }
+
+  // Same naming as the extension's `socialstalker-extension`, so one
+  // `service_name=~"socialstalker-.*"` selector spans the whole system.
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_swarm_service_name"]
+    regex         = "socialstalker-(api|worker|dashboard)-.*"
+    target_label  = "service_name"
+    replacement   = "socialstalker-$1"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_swarm_service_name"]
+    regex         = "socialstalker-(api|worker|dashboard)-.*"
+    target_label  = "component"
+    replacement   = "$1"
+  }
+}
+
+loki.source.docker "socialstalker" {
+  host             = "unix:///var/run/docker.sock"
+  targets          = discovery.relabel.socialstalker_logs.output
+  labels           = { service = "socialstalker", env = "production" }
+  refresh_interval = "15s"
+  forward_to       = [loki.process.socialstalker.receiver]
+}
+
+loki.process "socialstalker" {
+  // Prometheus scrapes every 30s; their access-log lines are pure noise.
+  stage.drop {
+    expression = ".*\"url\":\"/metrics\".*"
+  }
+
+  // pino writes numeric levels. Promote a readable `level` label (closed set of
+  // six values) and keep the Nest context as structured metadata so it is
+  // filterable without becoming a stream label. Non-JSON lines (Next.js) pass
+  // through unlabelled.
+  stage.json {
+    expressions = { level = "level", context = "context" }
+  }
+
+  stage.template {
+    source   = "level"
+    template = "{{ if .Value }}{{ $l := printf \"%v\" .Value }}{{ if eq $l \"10\" }}trace{{ else if eq $l \"20\" }}debug{{ else if eq $l \"30\" }}info{{ else if eq $l \"40\" }}warn{{ else if eq $l \"50\" }}error{{ else if eq $l \"60\" }}fatal{{ else }}{{ $l }}{{ end }}{{ end }}"
+  }
+
+  stage.labels {
+    values = { level = "" }
+  }
+
+  stage.structured_metadata {
+    values = { context = "" }
+  }
+
+  forward_to = [loki.write.default.receiver]
+}
+
 // Logs: Loki push API  ->  Loki
 loki.source.api "logs_ingest" {
   http {
