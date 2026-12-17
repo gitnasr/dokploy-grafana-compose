@@ -132,6 +132,135 @@ loki.process "socialstalker" {
   forward_to = [loki.write.default.receiver]
 }
 
+// =============================================================================
+// Traefik access logs and Dokploy control-plane logs
+// =============================================================================
+
+discovery.docker "traefik" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "15s"
+
+  filter {
+    name   = "name"
+    values = ["dokploy-traefik"]
+  }
+}
+
+discovery.relabel "traefik_logs" {
+  targets = discovery.docker.traefik.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/dokploy-traefik"
+    action        = "keep"
+  }
+
+  rule {
+    target_label = "service_name"
+    replacement  = "traefik"
+  }
+
+  rule {
+    target_label = "component"
+    replacement  = "edge-proxy"
+  }
+}
+
+loki.source.docker "traefik" {
+  host             = "unix:///var/run/docker.sock"
+  targets          = discovery.relabel.traefik_logs.output
+  labels           = { service = "traefik", env = "production" }
+  refresh_interval = "15s"
+  forward_to       = [loki.process.traefik.receiver]
+}
+
+loki.process "traefik" {
+  // Parse Traefik JSON access log fields. Non-JSON lines (ACME/startup errors)
+  // pass through without failing.
+  stage.json {
+    expressions = {
+      status     = "DownstreamStatus",
+      method     = "RequestMethod",
+      host       = "RequestHost",
+      path       = "RequestPath",
+      router     = "RouterName",
+      client_ip  = "ClientHost",
+      cf_ip      = "\"request_Cf-Connecting-Ip\"",
+      cf_country = "\"request_Cf-Ipcountry\"",
+      xff        = "\"request_X-Forwarded-For\"",
+      user_agent = "\"request_User-Agent\"",
+      level      = "level",
+    }
+  }
+
+  // Derive severity from HTTP status code on access logs so 4xx/5xx stand out.
+  stage.template {
+    source   = "level"
+    template = "{{ if .status }}{{ $s := printf \"%v\" .status }}{{ if hasPrefix \"5\" $s }}error{{ else if hasPrefix \"4\" $s }}warn{{ else }}info{{ end }}{{ else }}{{ .Value }}{{ end }}"
+  }
+
+  stage.labels {
+    values = {
+      level  = "",
+      method = "",
+    }
+  }
+
+  stage.structured_metadata {
+    values = {
+      status     = "",
+      host       = "",
+      path       = "",
+      router     = "",
+      client_ip  = "",
+      cf_ip      = "",
+      cf_country = "",
+      xff        = "",
+      user_agent = "",
+    }
+  }
+
+  forward_to = [loki.write.default.receiver]
+}
+
+discovery.docker "dokploy" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "15s"
+
+  filter {
+    name   = "name"
+    values = ["dokploy"]
+  }
+}
+
+discovery.relabel "dokploy_logs" {
+  targets = discovery.docker.dokploy.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_swarm_service_name"]
+    regex         = "dokploy"
+    action        = "keep"
+  }
+
+  rule {
+    target_label = "service_name"
+    replacement  = "dokploy"
+  }
+
+  rule {
+    target_label = "component"
+    replacement  = "control-plane"
+  }
+}
+
+loki.source.docker "dokploy" {
+  host             = "unix:///var/run/docker.sock"
+  targets          = discovery.relabel.dokploy_logs.output
+  labels           = { service = "dokploy", env = "production" }
+  refresh_interval = "15s"
+  forward_to       = [loki.write.default.receiver]
+}
+
 // Logs: Loki push API  ->  Loki
 loki.source.api "logs_ingest" {
   http {
