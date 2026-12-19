@@ -73,8 +73,8 @@
     {
       "id": 20,
       "type": "stat",
-      "title": "Posts fallback ratio (REST -> GraphQL)",
-      "description": "Percentage of user post requests switching to GraphQL fallback due to REST refusal.",
+      "title": "Posts GraphQL success ratio",
+      "description": "Share of posts GraphQL requests Instagram answered OK. GraphQL is the only posts surface, so a drop here is a posts outage or an account throttle.",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
@@ -86,7 +86,7 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "sum(rate(igpd_posts_surface_total{surface=\"graphql\"}[$rate])) / clamp_min(sum(rate(igpd_posts_surface_total[$rate])), 0.001)",
+          "expr": "sum(rate(igpd_ig_request_total{request_kind=\"posts_graphql\", outcome=\"ok\"}[$rate])) / clamp_min(sum(rate(igpd_ig_request_total{request_kind=\"posts_graphql\"}[$rate])), 0.001)",
           "legendFormat": "",
           "instant": false,
           "range": true,
@@ -122,16 +122,16 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "red",
                 "value": null
               },
               {
                 "color": "yellow",
-                "value": 0.15
+                "value": 0.85
               },
               {
-                "color": "red",
-                "value": 0.4
+                "color": "green",
+                "value": 0.97
               }
             ]
           }
@@ -333,8 +333,8 @@
     {
       "id": 24,
       "type": "timeseries",
-      "title": "Posts surface traffic: REST vs GraphQL",
-      "description": "Volume of requests handled by primary REST feed vs fallback GraphQL connection.",
+      "title": "Posts pages by surface",
+      "description": "Posts pages served over GraphQL (the only surface). reason=primary is the normal walk; legacy_rest_checkpoint is a job resumed from a checkpoint the retired REST walk wrote.",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
@@ -346,8 +346,8 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "sum by (surface) (rate(igpd_posts_surface_total[$rate]))",
-          "legendFormat": "{{surface}}",
+          "expr": "sum by (surface, reason) (rate(igpd_posts_surface_total[$rate]))",
+          "legendFormat": "{{surface}} / {{reason}}",
           "instant": false,
           "range": true,
           "refId": "A"
@@ -394,8 +394,8 @@
     {
       "id": 25,
       "type": "piechart",
-      "title": "Posts fallback trigger reasons",
-      "description": "Root cause for switching to GraphQL fallback (login redirect, bad request, transport).",
+      "title": "Posts GraphQL request outcomes",
+      "description": "How Instagram answered posts GraphQL requests (ok, ratelimited, loginredirect, badrequest, ...).",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
@@ -407,8 +407,8 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "sum by (reason) (increase(igpd_posts_surface_total{surface=\"graphql\"}[$__range]))",
-          "legendFormat": "{{reason}}",
+          "expr": "sum by (outcome) (increase(igpd_ig_request_total{request_kind=\"posts_graphql\"}[$__range]))",
+          "legendFormat": "{{outcome}}",
           "instant": true,
           "range": false,
           "refId": "A"

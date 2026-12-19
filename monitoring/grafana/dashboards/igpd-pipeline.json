@@ -1,7 +1,7 @@
 {
   "uid": "igpd-pipeline",
   "title": "IGPD — Pipeline & Storage",
-  "description": "Worker execution & storage reliability: Hangfire queues, backlog drain ETA, Google Drive multi-account storage headroom, upload throughput, Redis folder cache, and distributed lock contention.",
+  "description": "Worker execution & storage reliability: Hangfire queues, backlog drain ETA, Google Drive multi-account storage headroom, Cloud Rebalance & Split-Profile Consolidation, quota short-circuit telemetry, and distributed lock contention.",
   "tags": [
     "igpd"
   ],
@@ -334,7 +334,7 @@
       "id": 44,
       "type": "timeseries",
       "title": "Queue depth history by queue",
-      "description": "Backlog trajectory across scrapes, downloads, validations, backfills and geocoding.",
+      "description": "Backlog trajectory across scrapes, downloads, validations, gdrive-rebalance, vlm and geocoding.",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
@@ -948,10 +948,10 @@
       }
     },
     {
-      "id": 53,
+      "id": 55,
       "type": "timeseries",
-      "title": "Storage contention: Lock races, pauses & retries",
-      "description": "Distributed folder-creation lock collisions, Drive 403/429 pauses, and API retries.",
+      "title": "Archive size & recent scrape growth",
+      "description": "Total archive bytes and cumulative recent post-scrape growth across all profiles.",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
@@ -963,11 +963,242 @@
             "uid": "mimir"
           },
           "editorMode": "code",
+          "expr": "max(igpd_archive_total_bytes)",
+          "legendFormat": "Total archive size",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "expr": "max(igpd_archive_recent_growth_bytes)",
+          "legendFormat": "Recent scrape growth",
+          "instant": false,
+          "range": true,
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "expr": "sum(increase(igpd_profile_size_growth_bytes_total[$rate]))",
+          "legendFormat": "Bytes added ($rate)",
+          "instant": false,
+          "range": true,
+          "refId": "C"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 12,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "decimals": null,
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 56,
+      "type": "timeseries",
+      "title": "Size calculator runs by outcome",
+      "description": "Post-scrape & post-download ProfileSizeCalculator executions grouped by outcome (grew, unchanged, shrank).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "expr": "sum by (outcome) (rate(igpd_size_calculator_runs_total[$rate])) * 60",
+          "legendFormat": "{{outcome}}/min",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "gridPos": {
+        "x": 12,
+        "y": 36,
+        "w": 12,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "decimals": null,
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 57,
+      "type": "timeseries",
+      "title": "Cloud Rebalance & Consolidation throughput (files & bytes moved)",
+      "description": "Server-side Drive-to-Drive file copies and bytes moved per target Drive account.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "expr": "sum by (account) (rate(igpd_gdrive_rebalance_files_moved_total[$rate])) * on (account) group_left(label) max by (account, label) (igpd_gdrive_account_info)",
+          "legendFormat": "files/s → {{label}}",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "expr": "sum by (account) (rate(igpd_gdrive_rebalance_profiles_completed_total[$rate])) * 60",
+          "legendFormat": "profiles/min ({{account}})",
+          "instant": false,
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 44,
+        "w": 12,
+        "h": 8
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "decimals": null,
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 58,
+      "type": "timeseries",
+      "title": "Rebalance Quota Short-Circuits & Storage Contention",
+      "description": "Google Drive quota short-circuit trips (750 GB/day cap, burst rate limit, sharing limit), distributed lock races, and retries.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
+          "expr": "sum by (trip_type) (rate(igpd_gdrive_rebalance_short_circuit_total[$rate])) * 60",
+          "legendFormat": "Short-circuit: {{trip_type}}/min",
+          "instant": false,
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "editorMode": "code",
           "expr": "sum(rate(igpd_distributed_lock_raced_total[$rate]))",
           "legendFormat": "Distributed locks raced",
           "instant": false,
           "range": true,
-          "refId": "A"
+          "refId": "B"
         },
         {
           "datasource": {
@@ -979,7 +1210,7 @@
           "legendFormat": "Rate-limit pauses",
           "instant": false,
           "range": true,
-          "refId": "B"
+          "refId": "C"
         },
         {
           "datasource": {
@@ -991,12 +1222,12 @@
           "legendFormat": "Drive API retries",
           "instant": false,
           "range": true,
-          "refId": "C"
+          "refId": "D"
         }
       ],
       "gridPos": {
-        "x": 0,
-        "y": 36,
+        "x": 12,
+        "y": 44,
         "w": 12,
         "h": 8
       },
@@ -1036,7 +1267,7 @@
       "id": 54,
       "type": "logs",
       "title": "Pipeline & storage logs",
-      "description": "Loki logs from worker handling Hangfire jobs, validation batches, and Google Drive uploaders.",
+      "description": "Loki logs from worker handling Hangfire jobs, validation batches, ProfileSizeCalculator, Google Drive uploaders, and Cloud Rebalance.",
       "datasource": {
         "type": "loki",
         "uid": "P8E80F9AEF21F6940"
@@ -1048,15 +1279,15 @@
             "uid": "P8E80F9AEF21F6940"
           },
           "editorMode": "code",
-          "expr": "{service_name=\"igpd-worker\"} | detected_level =~ \"(?i)error\" |~ \"GDrive|Validation|Job|Storage\"",
+          "expr": "{service_name=\"igpd-worker\"} | detected_level =~ \"(?i)error\" |~ \"GDrive|Rebalance|Validation|Job|Storage|SizeCalculator\"",
           "queryType": "range",
           "refId": "A"
         }
       ],
       "gridPos": {
-        "x": 12,
-        "y": 36,
-        "w": 12,
+        "x": 0,
+        "y": 52,
+        "w": 24,
         "h": 8
       },
       "options": {
