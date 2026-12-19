@@ -59,7 +59,7 @@ prometheus.scrape "socialstalker" {
 // by container name first and by swarm service name second; no other container
 // on the host is read.
 discovery.docker "socialstalker" {
-  host             = "unix:///var/run/docker.sock"
+  host             = "http://docker-socket-proxy:2375"
   refresh_interval = "15s"
 
   filter {
@@ -95,7 +95,7 @@ discovery.relabel "socialstalker_logs" {
 }
 
 loki.source.docker "socialstalker" {
-  host             = "unix:///var/run/docker.sock"
+  host             = "http://docker-socket-proxy:2375"
   targets          = discovery.relabel.socialstalker_logs.output
   labels           = { service = "socialstalker", env = "production" }
   refresh_interval = "15s"
@@ -137,7 +137,7 @@ loki.process "socialstalker" {
 // =============================================================================
 
 discovery.docker "traefik" {
-  host             = "unix:///var/run/docker.sock"
+  host             = "http://docker-socket-proxy:2375"
   refresh_interval = "15s"
 
   filter {
@@ -167,7 +167,7 @@ discovery.relabel "traefik_logs" {
 }
 
 loki.source.docker "traefik" {
-  host             = "unix:///var/run/docker.sock"
+  host             = "http://docker-socket-proxy:2375"
   targets          = discovery.relabel.traefik_logs.output
   labels           = { service = "traefik", env = "production" }
   refresh_interval = "15s"
@@ -224,7 +224,7 @@ loki.process "traefik" {
 }
 
 discovery.docker "dokploy" {
-  host             = "unix:///var/run/docker.sock"
+  host             = "http://docker-socket-proxy:2375"
   refresh_interval = "15s"
 
   filter {
@@ -254,7 +254,7 @@ discovery.relabel "dokploy_logs" {
 }
 
 loki.source.docker "dokploy" {
-  host             = "unix:///var/run/docker.sock"
+  host             = "http://docker-socket-proxy:2375"
   targets          = discovery.relabel.dokploy_logs.output
   labels           = { service = "dokploy", env = "production" }
   refresh_interval = "15s"
